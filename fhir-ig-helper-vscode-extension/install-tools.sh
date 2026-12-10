@@ -44,7 +44,7 @@ download() {
 mkdir -p "$bin_dir" "$install_root"
 export PATH="$bin_dir:$node_dir/bin:$dotnet_dir:${PATH:-}"
 
-if ! dotnet --list-sdks 2>/dev/null | grep -q '^8\.'; then
+if [[ "$sdk_only" != --publisher-only ]] && ! dotnet --list-sdks 2>/dev/null | grep -q '^8\.'; then
   echo "Installing .NET SDK 8..."
 
   case "$(uname -s)" in
@@ -73,12 +73,12 @@ if [ -x "$dotnet_dir/dotnet" ]; then
   fi
 fi
 
-if [[ "$sdk_only" != --sdk-only ]] && ! command -v fhir >/dev/null 2>&1; then
+if [[ "$sdk_only" != --sdk-only && "$sdk_only" != --publisher-only ]] && ! command -v fhir >/dev/null 2>&1; then
   echo "Installing Firely Terminal..."
   dotnet tool install Firely.Terminal --tool-path "$bin_dir"
 fi
 
-if ! command -v npm >/dev/null 2>&1; then
+if [[ "$sdk_only" != --sdk-only ]] && ! command -v npm >/dev/null 2>&1; then
   echo "Installing Node.js and npm..."
 
   case "$(uname -s)" in
@@ -114,16 +114,18 @@ if ! command -v npm >/dev/null 2>&1; then
   tar -xzf "$temp_dir/$node_archive" --strip-components=1 -C "$node_dir"
 fi
 
-if ! command -v sushi >/dev/null 2>&1; then
+if [[ "$sdk_only" != --sdk-only ]] && ! command -v sushi >/dev/null 2>&1; then
   echo "Installing SUSHI..."
   npm install --global --prefix "$user_prefix" --no-audit --no-fund fsh-sushi
 fi
 
-dotnet --list-sdks | grep -q '^8\.'
-if [[ "$sdk_only" != --sdk-only ]]; then
+if [[ "$sdk_only" != --publisher-only ]]; then dotnet --list-sdks | grep -q '^8\.'; fi
+if [[ "$sdk_only" != --sdk-only && "$sdk_only" != --publisher-only ]]; then
   fhir --version
 fi
-npm --version
-sushi --version
+if [[ "$sdk_only" != --sdk-only ]]; then
+  npm --version
+  sushi --version
+fi
 
 echo "MedCom FHIR IG Helper validation tools are ready."

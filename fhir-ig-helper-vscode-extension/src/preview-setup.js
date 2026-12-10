@@ -114,16 +114,26 @@ async function runPreviewSetup(scriptPath, cwd, signal) {
 
 async function runPreviewTask(task, signal, description) {
   checkCancelled(signal);
-  await new Promise((resolve, reject) => {
+  const result = await new Promise((resolve, reject) => {
     let execution;
     let settled = false;
+    let taskTerminal;
+    const opened = vscode.window.onDidOpenTerminal?.((terminal) => {
+      // Capture the actual task terminal; other tasks may open concurrently.
+      if (terminal.name === task.name || terminal.name === `Task - ${task.name}`) taskTerminal = terminal;
+    });
     function finish(error) {
       if (settled) return;
       settled = true;
       signal?.removeEventListener('abort', abort);
       ended.dispose();
-      if (error) reject(error);
-      else resolve();
+      opened?.dispose();
+      if (error) {
+        error.taskName = task.name;
+        error.taskTerminal = taskTerminal;
+        reject(error);
+      }
+      else resolve({ taskName: task.name, taskTerminal });
     }
     function abort() { execution?.terminate(); }
     const ended = vscode.tasks.onDidEndTaskProcess((event) => {
@@ -140,6 +150,7 @@ async function runPreviewTask(task, signal, description) {
     }, finish);
   });
   checkCancelled(signal);
+  return result;
 }
 
-module.exports = { previewPaths, resolveJekyllPath, confirmPreviewSetup, confirmPublisherBuild, confirmPublisherRebuild, runPreviewSetup, runPreviewTask };
+module.exports = { previewPaths, resolveJekyllPath, confirmPreviewAction, confirmPreviewSetup, confirmPublisherBuild, confirmPublisherRebuild, runPreviewSetup, runPreviewTask };

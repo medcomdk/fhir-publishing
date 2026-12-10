@@ -2,9 +2,10 @@ const vscode = require('vscode');
 const path = require('node:path');
 const { chooseConfig } = require('./project');
 const { checkCancelled } = require('./process');
-const { runPreview, checkJekyll } = require('./preview');
+const { runPreview } = require('./preview');
 const { resolveJekyllPath, confirmPreviewSetup, confirmPublisherBuild, confirmPublisherRebuild, runPreviewSetup } = require('./preview-setup');
 const { runPublisherBuild } = require('./preview-build');
+const { showTaskOutput } = require('./task-output');
 
 function createPreview(context, validationRunning) {
   const sessions = new Map();
@@ -13,7 +14,10 @@ function createPreview(context, validationRunning) {
   let shuttingDown = false;
   const decorations = new vscode.EventEmitter();
 
-  function key(config) { return `${config.scheme}:${path.dirname(config.fsPath)}`; }
+  function key(config) {
+    const root = path.dirname(config.fsPath);
+    return `${config.scheme}:${process.platform === 'win32' ? root.toLowerCase() : root}`;
+  }
 
   function updateState(config) {
     const active = [...sessions.values()];
@@ -141,7 +145,15 @@ function createPreview(context, validationRunning) {
       rebuild: async (buildSignal) => {
         showStatus(session, '$(sync~spin) IG Preview: Building with Publisher');
         try {
-          await runPublisherBuild(options.root, options.jekyllPath, buildSignal);
+          await runPublisherBuild(options.root, buildSignal, options.log);
+          options.jekyllPath = resolveJekyllPath(configuredJekyll);
+        } catch (error) {
+          if (!buildSignal.aborted && !shuttingDown) {
+            void vscode.window.showErrorMessage(error.message, 'Show Output').then((action) => {
+              if (action === 'Show Output') showTaskOutput(error, output);
+            });
+          }
+          throw error;
         } finally {
           if (!buildSignal.aborted) showStatus(session, '$(radio-tower) IG Preview: Running');
         }
@@ -189,16 +201,10 @@ function createPreview(context, validationRunning) {
           output.appendLine(error.message);
           if (!await confirmPublisherBuild(signal)) return;
           checkCancelled(signal);
-          // Ensure Jekyll is available before asking Publisher to render the IG.
-          try {
-            await checkJekyll(options);
-          } catch (dependencyError) {
-            if (!await installDependencies(dependencyError)) return;
-            await checkJekyll(options);
-          }
           built = true;
           showStatus(session, '$(sync~spin) IG Preview: Building with Publisher');
-          await runPublisherBuild(options.root, options.jekyllPath, signal);
+          await runPublisherBuild(options.root, signal, options.log);
+          options.jekyllPath = resolveJekyllPath(configuredJekyll);
           checkCancelled(signal);
           output.show(true);
           showStatus(session, '$(sync~spin) IG Preview: Starting');
@@ -252,7 +258,7 @@ function createPreview(context, validationRunning) {
     // The command returns once launched; each session owns its server lifetime.
     void session.completion.then((error) => {
       if (error && !shuttingDown) void vscode.window.showErrorMessage(error.message, 'Show Output').then((action) => {
-        if (action === 'Show Output') output.show(true);
+        if (action === 'Show Output') showTaskOutput(error, output);
       });
     });
   }

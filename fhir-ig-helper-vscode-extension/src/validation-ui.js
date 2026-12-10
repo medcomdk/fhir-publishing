@@ -1,5 +1,6 @@
 const vscode = require('vscode');
 const path = require('node:path');
+const { showTaskOutput } = require('./task-output');
 
 function prepareOutput(configUri, output, diagnostics, root = path.dirname(configUri.fsPath)) {
   const resourceRoots = ['fsh-generated/resources', 'output'].map(directory => path.join(root, directory) + path.sep);
@@ -38,7 +39,7 @@ async function chooseValidationOptions(signal, sdk = false) {
   try {
     const selection = await vscode.window.showQuickPick(
       sdk ? [
-        { label: 'Run _genonce.sh', picked: true, description: 'Rebuild package.tgz; clear to use the existing package' },
+        { label: 'Run genonce', picked: true, description: 'Rebuild package.tgz with the platform build script; clear to use the existing package' },
       ] : [
         { label: 'Run SUSHI', picked: true, description: 'Rebuild fsh-generated before validation' },
         { label: 'Delete output folder', picked: true, description: 'Prevents Firely from using stale publisher output' },
@@ -53,7 +54,7 @@ async function chooseValidationOptions(signal, sdk = false) {
     if (selection === undefined) return undefined;
     if (sdk) return {
       sdk: true,
-      runGenonce: selection.some((item) => item.label === 'Run _genonce.sh'),
+      runGenonce: selection.some((item) => item.label === 'Run genonce'),
     };
     return {
       runSushi: selection.some((item) => item.label === 'Run SUSHI'),
@@ -83,12 +84,13 @@ async function showSummary(summary) {
   }
 }
 
-async function showError(error) {
+async function showError(error, output) {
   if (error.name === 'AbortError') {
     await vscode.window.showInformationMessage('Validation cancelled.');
     return;
   }
-  await vscode.window.showErrorMessage(error.message);
+  const action = await vscode.window.showErrorMessage(error.message, ...(output ? ['Show Output'] : []));
+  if (action === 'Show Output') showTaskOutput(error, output);
 }
 
 module.exports = {

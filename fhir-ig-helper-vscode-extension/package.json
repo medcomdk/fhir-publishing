@@ -3,7 +3,7 @@
   "displayName": "MedCom FHIR IG Helper",
   "description": "Firely validation, SDK validation and live preview for FHIR implementation guides.",
   "icon": "fire-in-pizza-oven_1.jpg",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "MedComPublisher",
   "license": "UNLICENSED",
   "repository": {
@@ -50,6 +50,16 @@
       {
         "command": "fhirIg.validateSdk",
         "title": "MedCom FHIR IG Helper: Validate with SDK",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "fhirIg.selectTemplate",
+        "title": "MedCom FHIR IG Helper: Select Publisher Template",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "fhirIg.diagnosePreview",
+        "title": "MedCom FHIR IG Helper: Diagnose Live Preview",
         "enablement": "isWorkspaceTrusted"
       },
       {
@@ -135,6 +145,16 @@
       ],
       "explorer/context": [
         {
+          "command": "fhirIg.selectTemplate",
+          "when": "resourceFilename == sushi-config.yaml || resourceFilename == sushi-config.yml",
+          "group": "navigation"
+        },
+        {
+          "command": "fhirIg.diagnosePreview",
+          "when": "resourceFilename == sushi-config.yaml || resourceFilename == sushi-config.yml",
+          "group": "navigation"
+        },
+        {
           "command": "fhirIg.validate",
           "when": "resourceFilename == sushi-config.yaml || resourceFilename == sushi-config.yml",
           "group": "navigation"
@@ -181,6 +201,17 @@
     "configuration": {
       "title": "MedCom FHIR IG Helper",
       "properties": {
+        "fhirIg.publisher.template": {
+          "type": "string",
+          "enum": ["medcom", "legacy"],
+          "enumDescriptions": [
+            "Use medcomdk/medcom-fhir-ig-template (master).",
+            "Use the old hl7dk/medcom-ig-template."
+          ],
+          "default": "medcom",
+          "scope": "resource",
+          "description": "Publisher template written to ig.ini before genonce. Use Select Publisher Template to update ig.ini immediately."
+        },
         "fhirIg.sushiPath": {
           "type": "string",
           "default": "sushi",

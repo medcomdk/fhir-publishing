@@ -16,18 +16,20 @@ async function requireFile(file, message, code) {
     const stat = await fs.stat(file);
     if (stat.isFile()) return;
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (error.code !== 'ENOENT') {
+      throw new Error(`Cannot read preview file "${file}" (${error.code}): ${error.message}`, { cause: error });
+    }
   }
-  throw Object.assign(new Error(message), code ? { code } : {});
+  throw Object.assign(new Error(`${message} Missing file: "${file}". Run "MedCom FHIR IG Helper: Diagnose Live Preview" to inspect the selected guide and file access.`), code ? { code } : {});
 }
 
 async function requirePreviewBuild(root) {
   const prefix = await previewPagePrefix(root);
   const index = prefix + 'index.html';
-  const message = `Run a full IG Publisher build first. Live preview needs output/${index} and output/qa.html.`;
-  for (const file of [index, 'qa.html']) {
-    await requireFile(path.join(root, 'output', file), message, 'PUBLISHER_BUILD_REQUIRED');
-  }
+  const message = 'Run a full IG Publisher build first. Live preview needs published pages and cached Jekyll inputs.';
+  await requireFile(path.join(root, 'output', index), message, 'PUBLISHER_BUILD_REQUIRED');
+  // QA reports are optional and are not needed to serve the published site.
+  await requireFile(path.join(root, 'temp', 'pages', '_config.yml'), message, 'PUBLISHER_BUILD_REQUIRED');
   return prefix;
 }
 

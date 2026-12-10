@@ -1,4 +1,4 @@
-param([switch] $SdkOnly)
+param([switch] $SdkOnly, [switch] $PublisherOnly)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -77,7 +77,7 @@ $env:PATH = "$binDir;$nodeDir;$dotnetDir;$env:PATH"
 
 try {
     Write-Step "Checking validation tools for Windows $architecture..."
-    if (-not (Test-Dotnet8)) {
+    if (-not $PublisherOnly -and -not (Test-Dotnet8)) {
         Write-Step '.NET SDK 8 was not found.'
         $dotnetArchive = Join-Path $tempDir 'dotnet-sdk.zip'
         Invoke-Download "https://aka.ms/dotnet/8.0/dotnet-sdk-win-$architecture.zip" $dotnetArchive '.NET SDK 8'
@@ -88,7 +88,7 @@ try {
         }
         Move-Item -LiteralPath $dotnetExtractDir -Destination $dotnetDir
         Write-Step "Installed .NET SDK 8 in $dotnetDir."
-    } else {
+    } elseif (-not $PublisherOnly) {
         Write-Step '.NET SDK 8 is available.'
     }
 
@@ -96,14 +96,14 @@ try {
         $env:DOTNET_ROOT = $dotnetDir
     }
 
-    if (-not $SdkOnly -and $null -eq (Get-Command fhir -ErrorAction SilentlyContinue)) {
+    if (-not $SdkOnly -and -not $PublisherOnly -and $null -eq (Get-Command fhir -ErrorAction SilentlyContinue)) {
         Write-Step 'Installing Firely Terminal...'
         Invoke-Checked 'dotnet' @('tool', 'install', 'Firely.Terminal', '--tool-path', $binDir)
-    } elseif (-not $SdkOnly) {
+    } elseif (-not $SdkOnly -and -not $PublisherOnly) {
         Write-Step 'Firely Terminal is available.'
     }
 
-    if ($null -eq (Get-Command npm -ErrorAction SilentlyContinue)) {
+    if (-not $SdkOnly -and $null -eq (Get-Command npm -ErrorAction SilentlyContinue)) {
         Write-Step 'Node.js and npm were not found.'
         $nodeUrl = 'https://nodejs.org/dist/latest-v24.x'
         $checksumFile = Join-Path $tempDir 'SHASUMS256.txt'
@@ -142,23 +142,25 @@ try {
         }
         Move-Item -LiteralPath $extractedRoot.FullName -Destination $nodeDir
         Write-Step "Installed Node.js and npm in $nodeDir."
-    } else {
+    } elseif (-not $SdkOnly) {
         Write-Step 'Node.js and npm are available.'
     }
 
-    if ($null -eq (Get-Command sushi -ErrorAction SilentlyContinue)) {
+    if (-not $SdkOnly -and $null -eq (Get-Command sushi -ErrorAction SilentlyContinue)) {
         Write-Step 'Installing SUSHI...'
         $npm = (Get-Command npm -ErrorAction Stop).Source
         Invoke-Checked $npm @('install', '--global', '--prefix', $binDir, '--no-audit', '--no-fund', 'fsh-sushi')
-    } else {
+    } elseif (-not $SdkOnly) {
         Write-Step 'SUSHI is available.'
     }
 
     Write-Step 'Verifying tool versions...'
-    Invoke-Checked 'dotnet' @('--list-sdks')
-    if (-not $SdkOnly) { Invoke-Checked 'fhir' @('--version') }
-    Invoke-Checked ((Get-Command npm -ErrorAction Stop).Source) @('--version')
-    Invoke-Checked ((Get-Command sushi -ErrorAction Stop).Source) @('--version')
+    if (-not $PublisherOnly) { Invoke-Checked 'dotnet' @('--list-sdks') }
+    if (-not $SdkOnly -and -not $PublisherOnly) { Invoke-Checked 'fhir' @('--version') }
+    if (-not $SdkOnly) {
+        Invoke-Checked ((Get-Command npm -ErrorAction Stop).Source) @('--version')
+        Invoke-Checked ((Get-Command sushi -ErrorAction Stop).Source) @('--version')
+    }
     Write-Step 'MedCom FHIR IG Helper validation tools are ready.'
 } finally {
     if (Test-Path $tempDir) {

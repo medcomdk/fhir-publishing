@@ -5,6 +5,8 @@ const { validateIgWithSdk, requireSdkPackage } = require('./sdk-workflow');
 const { checkCancelled } = require('./process');
 const { chooseConfig, readSettings } = require('./project');
 const { createPreview } = require('./preview-ui');
+const { selectTemplate } = require('./publisher');
+const { diagnosePreview } = require('./preview-diagnostics');
 const {
   configureDotnetEnvironment, configureToolEnvironment, runToolSetup,
 } = require('./setup');
@@ -71,7 +73,7 @@ async function executeValidation(uri, controller, ui, sdk) {
     if (!folder || folder.uri.scheme !== 'file') {
       throw new Error('SDK validation requires a local workspace folder containing the selected guide.');
     }
-    options.workspaceRoot = folder.uri.fsPath;
+    options.workspaceRoot = path.dirname(configUri.fsPath);
   }
   if (!await vscode.workspace.saveAll(false)) {
     throw new Error('Save the implementation guide files before validating.');
@@ -108,7 +110,7 @@ async function startValidation(uri, ui, sdk = false) {
   if (outcome.error) ui.output.appendLine(`\n${outcome.error.message}`);
   if (shuttingDown) return;
   if (outcome.error) {
-    await showError(outcome.error);
+    await showError(outcome.error, ui.output);
   } else if (outcome.summary) {
     await showSummary(outcome.summary);
   }
@@ -129,6 +131,8 @@ function activate(context) {
     ui.diagnostics,
     vscode.commands.registerCommand('fhirIg.validate', (uri) => startValidation(uri, ui)),
     vscode.commands.registerCommand('fhirIg.validateSdk', (uri) => startValidation(uri, ui, true)),
+    vscode.commands.registerCommand('fhirIg.selectTemplate', selectTemplate),
+    vscode.commands.registerCommand('fhirIg.diagnosePreview', diagnosePreview),
     vscode.commands.registerCommand('fhirIg.startPreview', (uri) => preview.start(uri, 'browser')),
     vscode.commands.registerCommand('fhirIg.startPreviewInVsCode', (uri) => preview.start(uri, 'vscode')),
     vscode.commands.registerCommand('fhirIg.stopPreview', (uri) => preview.stop(uri)),

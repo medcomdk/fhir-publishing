@@ -75,7 +75,7 @@ async function refreshNarrative({ root, files, roots, jekyllPath = 'jekyll', sig
   async function pageData() {
     if (pages) return pages;
     const data = await readOptional(path.join(source, '_data', 'pages.json'));
-    pages = data ? JSON.parse(data.toString()) : {};
+    pages = data ? JSON.parse(data.toString().replace(/^\uFEFF/, '')) : {};
     return pages;
   }
 
